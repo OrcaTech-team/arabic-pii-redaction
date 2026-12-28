@@ -73,7 +73,7 @@ const beforeAfter = `<!doctype html><meta charset="utf-8">
   html, body { margin: 0; background: #F4F7FA; }
   body { padding: 36px; font-family: ${ARABIC_FONT}; color: #0F0F14; }
   .head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 22px; }
-  .brand { background: #0F0F14; color: #F4F7FA; padding: 8px 14px; border-radius: 8px; font: 700 15px ${FONT}; letter-spacing: .04em; }
+  .brand { display: block; width: 46px; height: 46px; }
   .title { font-size: 26px; font-weight: 700; }
   .sub { color: #4A5A68; font-size: 16px; }
   .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
@@ -89,7 +89,7 @@ const beforeAfter = `<!doctype html><meta charset="utf-8">
   .note { color: #4A5A68; font-size: 15px; }
 </style>
 <div class="head">
-  <span class="brand">ORCATECH</span>
+  <img class="brand" src="mark.png" alt="OrcaTech" width="46" height="46">
   <span class="title">arabic-pii-redaction</span>
   <span class="sub">نفس النص قبل وبعد الحجب — القيم الأصلية اتشالت من الاتنين</span>
 </div>

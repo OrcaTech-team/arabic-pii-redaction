@@ -1,3 +1,9 @@
+<p align="center">
+  <a href="https://orcatech.online"><img src="docs/mark.png" alt="OrcaTech" width="88" height="88"></a>
+</p>
+
+<p align="center"><strong>Developed by the OrcaTech team</strong> · <a href="https://orcatech.online">orcatech.online</a></p>
+
 # arabic-pii-redaction
 
 **شيل البيانات الشخصية المصرية والسعودية والإماراتية قبل ما تتبعت لأي LLM — محليًا، عربي وإنجليزي، ومعاك طريق ترجع منه لو احتجت.**
@@ -157,3 +163,10 @@ node scripts/make-images.mjs    # يعيد توليد HTML اللي وراه doc
 ## الترخيص
 
 MIT © OrcaTech
+
+---
+
+<p align="center">
+  <img src="docs/mark.png" alt="OrcaTech" width="44" height="44"><br>
+  <strong>Developed by the OrcaTech team</strong> · <a href="https://orcatech.online">orcatech.online</a>
+</p>

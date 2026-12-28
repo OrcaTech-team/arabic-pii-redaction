@@ -2,6 +2,8 @@
   "name": "arabic-pii-redaction",
   "version": "0.1.0",
   "description": "Redact Egyptian, Saudi and Emirati personal data before it reaches an LLM. Local proxy, reversible or not.",
+  "author": "OrcaTech",
+  "homepage": "https://orcatech.online",
   "type": "module",
   "main": "index.js",
   "exports": {
@@ -39,6 +41,7 @@
     "src",
     "fixtures",
     "action.yml",
+    "docs",
     "README.md",
     "README.ar.md",
     "LICENSE"

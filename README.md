@@ -1,3 +1,9 @@
+<p align="center">
+  <a href="https://orcatech.online"><img src="docs/mark.png" alt="OrcaTech" width="88" height="88"></a>
+</p>
+
+<p align="center"><strong>Developed by the OrcaTech team</strong> · <a href="https://orcatech.online">orcatech.online</a></p>
+
 # arabic-pii-redaction
 
 **Strip Egyptian, Saudi and Emirati personal data before it reaches an LLM — locally, in Arabic and English, with an optional way back.**
@@ -157,3 +163,10 @@ No build step, no runtime dependencies, no network calls except the proxy's own 
 ## License
 
 MIT © OrcaTech
+
+---
+
+<p align="center">
+  <img src="docs/mark.png" alt="OrcaTech" width="44" height="44"><br>
+  <strong>Developed by the OrcaTech team</strong> · <a href="https://orcatech.online">orcatech.online</a>
+</p>
