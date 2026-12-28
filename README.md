@@ -20,10 +20,6 @@
 
 # arabic-pii-redaction
 
-**Strip Egyptian, Saudi and Emirati personal data before it reaches an LLM — locally, in Arabic and English, with an optional way back.**
-
-Built by OrcaTech · MIT · Node 18+ · zero dependencies
-
 <a id="quick-start"></a>
 
 From a fresh clone or the unzipped folder, nothing to install:
