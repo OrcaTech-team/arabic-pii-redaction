@@ -1,188 +1,200 @@
 <p align="center">
-  <img src="docs/banner.png" alt="Arabic PII Redaction by OrcaTech">
+  <img src="docs/banner.png" alt="arabic-pii-redaction by OrcaTech">
 </p>
 
-<p align="center">Strip Arabic PII before it reaches any LLM · OpenAI-compatible proxy · reversible tokens · MIT</p>
+<p align="center">Remove Egyptian, Saudi and Emirati personal data before it reaches a model: 18 entity types, six redaction policies, a reversible vault, and a local OpenAI-compatible proxy</p>
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-1F6FA5" alt="MIT license"></a>
   <img src="https://img.shields.io/badge/node-%3E%3D18-339933?logo=node.js&logoColor=white" alt="Node 18 or newer">
-  <img src="https://img.shields.io/badge/tests-34%20passing-2ea44f" alt="34 tests passing">
-  <img src="https://img.shields.io/badge/PRs-welcome-brightgreen" alt="PRs welcome">
+  <img src="https://img.shields.io/badge/tests-69%20passing-2ea44f" alt="69 tests passing">
+  <img src="https://img.shields.io/badge/coverage-99%25%20lines-2ea44f" alt="99% line coverage">
+  <img src="https://img.shields.io/badge/types-checkJs%20strict-2A6DB2" alt="checkJs strict">
+  <img src="https://img.shields.io/badge/lint-eslint%20clean-2A6DB2" alt="eslint clean">
   <a href="https://github.com/OrcaTech-team/arabic-pii-redaction/stargazers"><img src="https://img.shields.io/github/stars/OrcaTech-team/arabic-pii-redaction?style=social" alt="GitHub stars"></a>
 </p>
 
 <p align="center">
-  <a href="#quick-start">Quick start</a> · <a href="#what">What it detects</a> · <a href="#bench">Benchmarks</a> · <a href="README.ar.md">العربية</a> · <a href="https://orcatech.online">OrcaTech</a>
+  <a href="#quickstart">Quick start</a> · <a href="#types">Types</a> · <a href="#policies">Policies</a> · <a href="#benchmark">Benchmark</a> · <a href="#proxy">Proxy</a> · <a href="#cli">CLI</a> · <a href="#quality">Quality gate</a> · <a href="docs/architecture.md">Architecture</a> · <a href="docs/design-decisions.md">Design decisions</a> · <a href="docs/faq.md">FAQ</a> · <a href="README.ar.md">العربية</a>
 </p>
 
 <p align="center"><strong>Developed by the OrcaTech team</strong> · <a href="https://orcatech.online">orcatech.online</a></p>
 
 # arabic-pii-redaction
 
-<a id="quick-start"></a>
-
-From a fresh clone or the unzipped folder, nothing to install:
-
 ```bash
-node src/cli.js redact "العميل أحمد محمود، موبايل 01012345678"
+npm install arabic-pii-redaction
+npx pii scan "العميل سالم الحمادي، موبايل 01065701624"
+npx pii redact "العميل سالم الحمادي، موبايل 01065701624" --policy token
 ```
 
-```
-العميل [[PII_NAME_1]]، موبايل [[PII_MOBILE_1]]
-```
+<a id="quickstart"></a>
 
-Want the short command instead? `npm install -g .` once, then every `arabic-pii-redaction …` below works as written (the examples use the short form).
-
-Arabic support is usually an afterthought in PII tooling: the phone formats are wrong, the RTL text gets mangled, and no one handles a 14-digit Egyptian national ID or a 10-digit Saudi Iqama. This tool starts there.
-
-![terminal](docs/terminal.png)
-
-![before and after](docs/before-after.png)
-
----
-
-<a id="what"></a>
-
-## What it detects
-
-| Type | Rule | Check |
-| --- | --- | --- |
-| `EG_NID` | Egyptian national ID, 14 digits, century `2`/`3` | published check digit + birth date + governorate code |
-| `SA_ID` | Saudi national ID and Iqama, 10 digits starting `1`/`2` | Luhn-family check digit |
-| `AE_EID` | Emirates ID, `784` + 12 digits | Luhn check digit |
-| `MOBILE` | Egyptian, Saudi and UAE mobiles, local and international (`010…`, `+2010…`, `002010…`, `05…`, `+9665…`, `009665…`, `+9715…`) | prefix and length |
-| `IBAN` | Egypt (29), Saudi Arabia (24), UAE (23) | mod-97 |
-| `CARD` | 13–19 digits, issuer prefix 3–6 | Luhn |
-| `NAME` | Two or more consecutive Arabic name tokens, including compounds like `عبد الله` | gazetteer of 395 given and family names |
-| `ADDRESS` | A street marker (`شارع`, `حي`, `برج`, `ميدان`, `طريق`) or a house number next to a known governorate or city | gazetteer of Egyptian, Saudi and Emirati places |
-
-Arabic-Indic digits (`٠١٢٣٤٥٦٧٨٩` and `۰۱۲۳۴۵۶۷۸۹`) are read as digits, so an ID typed with them is still caught.
-
-## Two modes, and the trade-off between them
-
-```bash
-arabic-pii-redaction redact --file ticket.txt                     # reversible session tokens
-arabic-pii-redaction redact --file ticket.txt --mode non-reversible
-arabic-pii-redaction redact --file ticket.txt --strict            # checksum-valid only
-```
-
-- **reversible** (default): every value becomes a token like `[[PII_MOBILE_1]]` held in an in-memory vault with a TTL, so the model's answer can be restored word for word. Nothing is written to disk.
-- **non-reversible**: values become `[REDACTED:MOBILE]`. No vault, no way back.
-- **strict**: only redact numbers whose checksum is valid. Fewer false positives, and a typo'd ID slips through.
-
-## Use it as a proxy in front of any OpenAI-compatible API
-
-```bash
-arabic-pii-redaction proxy --upstream https://api.openai.com --port 8787
-```
-
-```python
-from openai import OpenAI
-
-client = OpenAI(base_url="http://127.0.0.1:8787/v1", api_key="sk-...")
-client.chat.completions.create(
-    model="gpt-4o-mini",
-    messages=[{"role": "user", "content": "العميل أحمد محمود، موبايل 01012345678"}],
-)
-```
-
-The request is redacted on the way out, the answer is restored on the way in. Streaming (`stream: true`) works: tokens split across two SSE chunks are held back and restored as one piece, so the client never sees half a token and never loses text.
-
-Logs carry counts and timings only:
-
-```json
-{"ts":"2026-12-28T05:07:18.339Z","status":200,"stream":false,"redactions":{"NAME":1,"MOBILE":1},"vaultSize":2,"ms":2}
-```
-
-Health check: `GET /health`.
-
-## Use it as a library
+## Quick start
 
 ```js
-import { redactText, redactRequest, restoreResponse, createVault } from 'arabic-pii-redaction';
+import { redactText, scan, createVault } from 'arabic-pii-redaction';
+
+const text = 'العميل سالم الحمادي، موبايل 01065701624، بريد salem@example.com';
+
+scan(text).counts;                       // { NAME: 1, MOBILE: 1, EMAIL: 1 }
+redactText(text, { policy: 'label' }).text;
+// 'العميل [NAME]، موبايل [MOBILE]، بريد [EMAIL]'
 
 const vault = createVault();
-const redacted = redactText('موبايل 01012345678', { vault });
-// redacted.text      -> 'موبايل [[PII_MOBILE_1]]'
-// redacted.counts    -> { MOBILE: 1 }
-
-restoreResponse(redacted.text, vault); // 'موبايل 01012345678'
-
-// or redact a whole OpenAI request body
-const { body, counts } = redactRequest({ messages: [{ role: 'user', content: '…' }] }, { vault });
+const safe = redactText(text, { policy: 'token', vault });
+safe.text;                               // 'العميل [[PII_NAME_1]]، موبايل [[PII_MOBILE_1]]، بريد [[PII_EMAIL_1]]'
+vault.restore(safe.text);                // the original sentence again
 ```
 
-`detect(text)` returns spans (`type`, `start`, `end`, `valid`) if you want to build your own pipeline.
+<p align="center">
+  <img src="docs/scan.png" alt="pii scan listing every finding with its offsets">
+</p>
 
-<a id="bench"></a>
+`scan` reports what is in the text and where: the type, the character offsets, whether the checksum agreed, and which recognizer found it. It never prints a redacted value as if it were safe; it shows you the span so you can decide.
 
-## Accuracy
+<a id="types"></a>
 
-Every number below comes from `npm run bench` on `fixtures/corpus.jsonl`, which is generated by `scripts/build-corpus.mjs`. The corpus holds 58 documents and 110 labeled values: Egyptian support tickets, Saudi and Emirati records, invoices with cards and addresses, mixed Arabic/English messages, contracts, ten documents full of numbers that must not be redacted, and twelve hard negatives built by taking a valid identifier and changing one digit so the checksum breaks.
+## What it finds
 
-Default mode:
+| type | what | how it is recognised |
+| --- | --- | --- |
+| `EG_NID` | Egyptian national ID | 14 digits, governorate and birth-date shape, check digit |
+| `SA_ID` | Saudi national ID / Iqama | 10 digits starting 1 or 2, Luhn |
+| `AE_EID` | Emirates ID | `784-YYYY-NNNNNNN-C`, Luhn |
+| `PASSPORT` | Egyptian and Saudi passports | `A` + 8 digits, or a letter prefix + 7-8 digits |
+| `TAX_ID` | Egyptian tax registration | `123-456-789`, or 9 digits after a tax label |
+| `IBAN` | Egypt, Saudi Arabia, UAE | length per country, mod-97 |
+| `CARD` | payment cards | 13-19 digits, Luhn, spaces and dashes allowed |
+| `MOBILE` | Egyptian, Saudi, UAE mobiles | local, `+20`, `0020`, `00966`, `00971` forms |
+| `LANDLINE` | landlines | area codes 2/3/4x-9x (EG), 11-17 (SA), 2-9 (AE) |
+| `EMAIL` | email addresses | local part, domain, optional plus tag |
+| `URL` | links | `http`, `https`, `www`, query string included |
+| `IP` | IPv4 and IPv6 | octet range checks, `::` compression |
+| `DOB` | dates of birth | `dd/mm/yyyy`, `yyyy-mm-dd`, `12 مارس 1985`, plausible year |
+| `GEO` | coordinates | a latitude and longitude pair written together |
+| `PLATE` | Egyptian plates | three spaced Arabic letters and up to four digits |
+| `USERNAME` | social handles | `@name`, never the local part of an email |
+| `NAME` | Arabic names | gazetteer of given and family names, honouring honorifics |
+| `ADDRESS` | Arabic addresses | marker + place, number + place, place + postal number |
 
-| | precision | recall | F1 |
-| --- | --- | --- | --- |
-| all types | 90.2% | 100% | 94.8% |
+Arabic-Indic digits (`٠١٢٣`) are read as ASCII without moving any offset, so a national ID typed in Arabic numerals is still found.
 
-Strict mode (`--strict`):
+<p align="center">
+  <img src="docs/types.png" alt="pii types listing every entity type with a description">
+</p>
 
-| | precision | recall | F1 |
-| --- | --- | --- | --- |
-| all types | 100% | 94.5% | 97.2% |
+`pii types` is the machine-readable version of the table above: it is what the policy config validates against, so a typo in a config file is an error instead of a rule that never fires.
 
-The 12 false positives in default mode are exactly the hard negatives: numbers that look like an ID or a card but fail their checksum. That is the intended behaviour for a redaction tool — over-redacting is cheaper than leaking — and `--strict` is there when precision matters more.
+<a id="policies"></a>
 
-`npm test` holds these lines: 34 tests, including the corpus thresholds, a token split across two SSE chunks, and the check-digit rules for all three countries.
+## Six policies, because one boolean is not enough
 
-### What the numbers do not cover
+| policy | output | use it for |
+| --- | --- | --- |
+| `label` | `[EMAIL]` | logs, tickets, anything a human reads |
+| `mask` | `s***@e***.com` | support transcripts where shape matters |
+| `hash` | `EMAIL:f5d5dc4a` | analytics that must join rows without seeing values |
+| `token` | `[[PII_EMAIL_1]]` | a model conversation that must stay coherent |
+| `remove` | (nothing) | exports that should not carry the field |
+| `keep` | the value | types you have decided are not personal data |
 
-- **Names outside the gazetteer are missed.** On `fixtures/holdout.jsonl` (five hand-written documents whose names are not in the list), structured identifiers score 12/12 and names score 0/5. Recall on the main corpus is 100% partly because the corpus uses the same name list. A real deployment needs a name list of your own data, or an NER model in front.
-- **The corpus is synthetic.** Values are generated with the published check-digit rules, not collected from real users, so the digits are real-shaped but nobody's actual data.
-- **Arabic dialects are not modeled.** Detection is rule- and gazetteer-based, not a language model.
+```json
+{
+  "default": "mask",
+  "types": { "EMAIL": "hash", "NAME": "label" },
+  "allow": ["URL"],
+  "salt": "a team secret",
+  "labels": { "EMAIL": "بريد" }
+}
+```
 
-## Known limitations
+`pii redact --config pii.json` applies it. `allow` is the explicit shortcut for `keep`, and every finding carries the policy that was applied, so a scan can show what a redaction would do before it runs.
 
-- The vault is in memory. Restart the proxy and the tokens can no longer be restored (by design — nothing is persisted).
-- Only OpenAI-style SSE streaming is understood (`data: {…}` events with `choices[].delta.content`). Other streaming formats pass through untouched.
-- The proxy speaks HTTP. Put it behind something that terminates TLS if it leaves localhost.
-- The name and address recognizers are gazetteers. They are precise on the names and places they know and blind to the ones they do not.
+<p align="center">
+  <img src="docs/redact.png" alt="the same sentence redacted under four policies">
+</p>
+
+The four policies on one sentence: `label` keeps the shape of the sentence readable, `mask` keeps enough to recognise a field, `hash` is stable across documents, `token` is reversible through the session vault.
+
+<a id="benchmark"></a>
+
+## Benchmark, on a labelled corpus
+
+`fixtures/corpus.jsonl` holds 58 documents with 110 hand-labelled values. `npm run bench` scores it:
+
+```
+documents : 58 (7213 characters)
+labels    : 110 · predicted: 122
+overall   : precision 90.2% · recall 100.0% · f1 94.8%
+           tp 110 · fp 12 · fn 0
+speed     : 229.0 µs per KB
+```
+
+With `--strict` (checksum-valid identifiers only): precision 99.0%, recall 94.5%. The twelve false positives in default mode are all look-alike internal reference numbers with a bad check digit, and redacting them is the point. Full per-type numbers, the corpus rules and the throughput method are in [docs/benchmark.md](docs/benchmark.md).
+
+<p align="center">
+  <img src="docs/bench.png" alt="pii bench scoring the corpus per type">
+</p>
+
+<a id="proxy"></a>
+
+## The proxy: redact out, restore in
+
+```bash
+OPENAI_BASE_URL=http://127.0.0.1:8787/v1 npx pii proxy --upstream https://api.openai.com/v1
+```
+
+The proxy redacts the request body with the `token` policy, forwards it, and restores the tokens in the answer. The provider never receives the value, your client still gets it back, and every request logs the counts per type (never the values). A body that is not JSON is forwarded untouched and logged instead of being dropped.
+
+<a id="cli"></a>
 
 ## CLI
 
-```
-arabic-pii-redaction redact [text] [--file FILE] [--mode reversible|non-reversible] [--strict] [--no-names] [--no-addresses] [--json]
-arabic-pii-redaction proxy --upstream URL [--port 8787] [--mode …] [--strict] [--no-names] [--no-addresses]
-arabic-pii-redaction bench [--corpus FILE] [--strict] [--json]
-arabic-pii-redaction demo
-arabic-pii-redaction types
+```bash
+pii scan "text"                  # findings, offsets, which recognizer
+pii scan --file in.txt --json    # for a script
+pii redact "text" --policy mask  # one policy
+pii redact "text" --config pii.json --out clean.txt
+pii types                        # the entity types
+pii policy --config pii.json     # the resolved policy config
+pii bench --strict               # score the corpus
+pii demo                         # the same sentence under four policies
+pii proxy --upstream URL
 ```
 
-Environment: `PORT`, `ARABIC_PII_UPSTREAM`.
+Exit codes: `0` clean, `1` findings with `--fail-on-findings`, `2` usage or runtime error. Every command takes `--json`.
 
-## Development
+<a id="quality"></a>
+
+## Quality gate
 
 ```bash
-cd arabic-pii-redaction   # after git clone or unzip
-npm test          # 34 tests, no dependencies to install
-npm run bench     # precision and recall on the corpus
-npm run demo      # before and after on one sample ticket
-node scripts/build-corpus.mjs   # regenerate fixtures/corpus.jsonl (deterministic)
-node scripts/build-holdout.mjs  # regenerate fixtures/holdout.jsonl
-node scripts/make-images.mjs    # regenerate the HTML behind docs/*.png
+npm run lint        # eslint, flat config
+npm run types       # tsc --checkJs, strict, on src and index
+npm test            # node --test, 69 tests
+npm run test:coverage  # 99% lines, 90% branches
+node scripts/check-corpus.mjs  # every label points at real text
 ```
 
-No build step, no runtime dependencies, no network calls except the proxy's own upstream.
+The tests drive a real loopback HTTP server for the proxy, spawn the real CLI for every command, and score the labelled corpus. CI runs lint, types, the corpus check and the tests on Node 18, 20 and 22, then packs the tarball, installs it in a clean directory and runs the binary from it.
+
+## Limits
+
+- The name recognizer is a gazetteer. An unusual transliteration or a foreign name written in Arabic is missed; that is the known gap, and it is why the recall number above is for this corpus and not for the world.
+- Egypt, Saudi Arabia and the UAE are covered by checksums and phone formats. Other Arab countries fall back to the generic patterns only.
+- Detection is deterministic and offline: no model runs in the detection path.
+- `keep` is available and audited, not forbidden; a team can decide a type is not personal data, and the report shows the decision on every finding.
+- The proxy handles JSON bodies. Streaming responses are restored per chunk, but a token split across two chunks is only restored by the streaming restorer (`createRestorer`), which the CLI does not wire up yet.
 
 ## License
 
-MIT © OrcaTech
+MIT. See [LICENSE](LICENSE).
 
 ---
 
 <p align="center">
-  <img src="docs/mark.png" alt="OrcaTech" width="44" height="44"><br>
-  <strong>Developed by the OrcaTech team</strong> · <a href="https://orcatech.online">orcatech.online</a>
+  <img src="docs/mark.png" width="34" alt="OrcaTech">
 </p>
+
+<p align="center"><strong>Developed by the OrcaTech team</strong> · <a href="https://orcatech.online">orcatech.online</a> · MIT</p>

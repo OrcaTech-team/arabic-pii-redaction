@@ -59,7 +59,10 @@ ${body}</div>
 </div>`;
 }
 
-const before = demo.split('after (reversible session tokens)')[0].replace(/^before\n/, '').trimEnd();
+const before = demo
+  .split('after (reversible session tokens)')[0]
+  .replace(/^before\n/, '')
+  .trimEnd();
 const after = demo.split('after (reversible session tokens)')[1].split('after (non-reversible placeholders)')[0].trim();
 const summary = demo.trimEnd().split('\n').pop();
 

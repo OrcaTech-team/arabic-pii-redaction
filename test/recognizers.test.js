@@ -1,137 +1,186 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
+import test from 'node:test';
 import {
-  egyptianCheckDigit,
-  isValidEgyptianId,
-  isValidSaudiId,
-  isValidEmiratesId,
-  isValidIban,
-  luhn,
   detect,
-  findNames,
-  findAddresses,
-} from '../src/recognizers.js';
+  findCards,
+  findDates,
+  findEmails,
+  findIbans,
+  findIps,
+  findPhones,
+  findPlates,
+  findTaxIds,
+  findUrls,
+  findUsernames,
+  findPassports,
+  findCoordinates,
+} from '../src/recognizers/index.js';
+import { egyptianCheckDigit, isValidEgyptianId, isValidSaudiId } from '../src/recognizers/national-id.js';
+import { isValidIban } from '../src/recognizers/iban.js';
+import { luhn } from '../src/recognizers/card.js';
+import { TYPES } from '../src/types.js';
 
-const withEgyptianCheck = (first13) => `${first13}${egyptianCheckDigit(first13)}`;
+const spans = (text, list) => list.map((span) => text.slice(span.start, span.end));
 
-function bruteCheckDigit(build, isValid) {
-  for (let digit = 0; digit <= 9; digit++) {
-    const candidate = build(digit);
-    if (isValid(candidate).checksum) return candidate;
-  }
-  throw new Error('no check digit found');
-}
-
-test('Egyptian national ID: checksum round trip', () => {
-  const value = withEgyptianCheck('2900101123456');
-  assert.equal(isValidEgyptianId(value).checksum, true);
-  const broken = `${value.slice(0, 13)}${(Number(value[13]) + 1) % 10}`;
-  assert.equal(isValidEgyptianId(broken).checksum, false);
-  assert.equal(isValidEgyptianId(broken).shape, true, 'a wrong check digit keeps the shape');
+test('Egyptian national ID: check digit and shape', () => {
+  const value = '25705130725501';
+  assert.equal(egyptianCheckDigit(value.slice(0, 13)), Number(value[13]));
+  assert.deepEqual(isValidEgyptianId(value), { shape: true, checksum: true });
+  assert.equal(isValidEgyptianId('25705130725500').checksum, false);
+  assert.equal(isValidEgyptianId('12345').shape, false);
+  assert.equal(egyptianCheckDigit('123'), null);
 });
 
-test('Egyptian national ID: impossible month and governorate fail the shape check', () => {
-  const badMonth = withEgyptianCheck('2901301123456');
-  assert.equal(isValidEgyptianId(badMonth).shape, false);
-  const badGovernorate = withEgyptianCheck('2900101993456');
-  assert.equal(isValidEgyptianId(badGovernorate).shape, false);
+test('Saudi ID uses Luhn', () => {
+  assert.equal(isValidSaudiId('1023456789').shape, true);
+  assert.equal(isValidSaudiId('999').shape, false);
 });
 
-test('Egyptian national ID: century digit 1 is rejected', () => {
-  assert.equal(isValidEgyptianId('19001011234567').shape, false);
+test('cards: Luhn, spaces and dashes, shape gate', () => {
+  assert.equal(luhn('4111 1111 1111 1111'), true);
+  assert.equal(luhn('4111-1111-1111-1112'), false);
+  const text = 'card 4111 1111 1111 1111 and 5555-5555-5555-4444';
+  assert.equal(spans(text, findCards(text)).length, 2);
+  assert.equal(findCards('id 1234567890123').length, 0, 'must not start with 1');
 });
 
-test('Saudi ID and Iqama: Luhn-family check digit', () => {
-  const id = bruteCheckDigit((digit) => `101234567${digit}`, isValidSaudiId);
-  assert.equal(isValidSaudiId(id).checksum, true);
-  const iqama = bruteCheckDigit((digit) => `201234567${digit}`, isValidSaudiId);
-  assert.equal(isValidSaudiId(iqama).checksum, true);
-  assert.equal(isValidSaudiId(`${id.slice(0, 9)}${(Number(id[9]) + 1) % 10}`).checksum, false);
-  assert.equal(isValidSaudiId('3012345678').shape, false, 'must start with 1 or 2');
-});
-
-test('Emirates ID: 784 prefix and Luhn check digit', () => {
-  const id = bruteCheckDigit((digit) => `78419901234567${digit}`, isValidEmiratesId);
-  assert.equal(id.length, 15);
-  assert.equal(isValidEmiratesId(id).checksum, true);
-  assert.equal(isValidEmiratesId(`${id.slice(0, 14)}${(Number(id[14]) + 1) % 10}`).checksum, false);
-  assert.equal(isValidEmiratesId('784199012345678').shape, true);
-  assert.equal(isValidEmiratesId('785199012345678').shape, false);
-});
-
-test('IBAN: mod-97 for Egypt, Saudi Arabia and the UAE', () => {
-  assert.equal(isValidIban('SA0380000000608010167519').checksum, true);
-  assert.equal(isValidIban('SA0380000000608010167518').checksum, false);
+test('IBAN: length and mod-97', () => {
   assert.equal(isValidIban('EG380019000500000000263180002').checksum, true);
-  assert.equal(isValidIban('AE070331234567890123456').checksum, true);
   assert.equal(isValidIban('EG380019000500000000263180003').checksum, false);
-  assert.equal(isValidIban('EG3800190005').shape, false, 'wrong length is not an IBAN');
+  assert.equal(isValidIban('FR7630006000011234567890189').shape, false, 'unsupported country');
+  const text = 'حساب EG380019000500000000263180002 للتحويل';
+  assert.deepEqual(spans(text, findIbans(text)), ['EG380019000500000000263180002']);
 });
 
-test('cards: Luhn', () => {
-  assert.equal(luhn('4111111111111111'), true);
-  assert.equal(luhn('4111111111111112'), false);
-  assert.equal(luhn('5555555555554444'), true);
+test('phones: Egyptian, Saudi and UAE mobiles, plus a landline', () => {
+  const text = 'اتصل 01065701624 أو +201008903396 أو 00966501234567 أو 0561234567 أو 0223456789';
+  // 0561234567 is both a Saudi and a UAE mobile; detect() resolves the overlap
+  // to one span, which is what a redactor would see.
+  const found = detect(text);
+  assert.equal(found.filter((s) => s.type === TYPES.MOBILE).length, 4);
+  assert.equal(found.filter((s) => s.type === TYPES.LANDLINE).length, 1);
 });
 
-test('mobiles: local, international and 00-prefixed forms', () => {
-  const cases = [
-    '01012345678',
-    '+201012345678',
-    '00201012345678',
-    '0512345678',
-    '+966512345678',
-    '00966512345678',
-    '0523456789',
-    '+971523456789',
-  ];
-  for (const value of cases) {
-    const spans = detect(value, { names: false, addresses: false }).filter((span) => span.type === 'MOBILE');
-    assert.equal(spans.length, 1, `${value} should be detected as a mobile`);
-  }
+test('phones: a number inside a longer digit run is not a phone', () => {
+  assert.equal(findPhones('رقم 9910657016247').length, 0);
 });
 
-test('a phone-like number inside a longer digit run is not a mobile', () => {
-  const spans = detect('order 901012345678', { names: false, addresses: false }).filter((span) => span.type === 'MOBILE');
-  assert.equal(spans.length, 0);
+test('emails and urls', () => {
+  assert.deepEqual(spans('mail: salem.hany+pii@example.co.uk', findEmails('mail: salem.hany+pii@example.co.uk')), [
+    'salem.hany+pii@example.co.uk',
+  ]);
+  const text = 'زر https://example.com/a?b=1. ثم www.example.org';
+  assert.deepEqual(spans(text, findUrls(text)), ['https://example.com/a?b=1', 'www.example.org']);
 });
 
-test('names need two gazetteer tokens in a row', () => {
-  assert.equal(findNames('أحمد محمود').length, 1);
-  assert.equal(findNames('أحمد').length, 0);
-  assert.equal(findNames('أحمد ومحمود').length, 0, 'a conjunction breaks the run');
-  const compound = findNames('عبد الله القحطاني');
-  assert.equal(compound.length, 1);
-  assert.equal(compound[0].tokens, 3);
+test('IPs: v4 and v6, and not version numbers', () => {
+  const text = 'من 10.0.0.7 إلى 2001:db8:85a3::8a2e:370:7334 والإصدار 1.2.3.4.5';
+  const found = spans(text, findIps(text));
+  assert.ok(found.includes('10.0.0.7'));
+  assert.ok(found.some((value) => value.startsWith('2001:db8')));
+  assert.equal(found.filter((value) => value === '1.2.3.4.5').length, 0);
 });
 
-test('addresses need a marker or a house number next to a known place', () => {
-  assert.equal(findAddresses('شارع الجيش، الزقازيق').length, 1);
-  assert.equal(findAddresses('حي النزهة، أبوظبي').length, 1);
-  assert.equal(findAddresses('الرياض').length, 0);
-  const numbered = findAddresses('7 شارع الجيش، الزقازيق');
-  assert.equal(numbered.length, 1);
+test('dates of birth: numeric, ISO and Arabic month names', () => {
+  const text = 'مواليد 12/03/1985 و1985-03-12 و12 مارس 1985';
+  assert.equal(findDates(text).length, 3);
+  assert.equal(findDates('الاجتماع 12/03/2030').length, 0, 'a future date is not a birth date');
 });
 
-test('Arabic-Indic digits are detected with the same offsets', () => {
-  const spans = detect('الرقم القومي ٢٩٠٠١٠١١٢٣٤٥٦٧', { names: false, addresses: false });
-  assert.equal(spans.length, 1);
-  assert.equal(spans[0].type, 'EG_NID');
+test('tax IDs: grouped and labelled', () => {
+  const text = 'الرقم الضريبي 123-456-789 ولدينا أيضاً 987-654-321';
+  assert.equal(findTaxIds(text).length, 2);
 });
 
-test('strict mode drops shape-valid numbers with a broken checksum', () => {
-  const value = withEgyptianCheck('2900101123456');
-  const broken = `${value.slice(0, 13)}${(Number(value[13]) + 1) % 10}`;
-  const text = `الرقم القومي ${broken}`;
-  const soft = detect(text, { names: false, addresses: false });
-  const strict = detect(text, { names: false, addresses: false, strict: true });
-  assert.equal(soft.length, 1);
-  assert.equal(soft[0].valid, false);
-  assert.equal(strict.length, 0);
+test('plates: spaced letters only', () => {
+  const text = 'لوحة أ ب ج 1234 وسيارة ر ق م 4764';
+  assert.equal(findPlates(text).length, 2);
+  assert.equal(findPlates('رقم 4764').length, 0);
 });
 
-test('a 14-digit Egyptian ID is not also reported as a card', () => {
-  const value = withEgyptianCheck('2900101123456');
-  const spans = detect(`الرقم القومي ${value}`, { names: false, addresses: false });
-  assert.deepEqual(spans.map((span) => span.type), ['EG_NID']);
+test('usernames: a handle, not an email', () => {
+  const text = 'تابعنا @orcatech_team على المنصة، والبريد team@orcatech.online';
+  assert.deepEqual(spans(text, findUsernames(text)), ['@orcatech_team']);
+});
+
+test('Arabic-Indic digits are read as ASCII without moving offsets', () => {
+  const text = 'موبايل ٠١٠٦٥٧٠١٦٢٤ هنا';
+  const found = detect(text);
+  assert.equal(found.length, 1);
+  assert.equal(text.slice(found[0].start, found[0].end), '٠١٠٦٥٧٠١٦٢٤');
+});
+
+test('overlaps resolve to one span, the more specific type wins', () => {
+  const text = 'الرقم القومي 25705130725501';
+  const found = detect(text);
+  assert.equal(found.length, 1);
+  assert.equal(found[0].type, TYPES.EG_NID);
+});
+
+test('names need two gazetteer words, or an honorific', () => {
+  const found = detect('الأستاذ محمود');
+  assert.equal(found.filter((span) => span.type === TYPES.NAME).length, 1);
+  assert.equal(detect('محمود').length, 0);
+  assert.equal(detect('سالم الحمادي').length, 1);
+});
+
+test('strict mode drops spans whose checksum failed', () => {
+  const text = 'الرقم القومي 25705130725500';
+  assert.equal(detect(text).length, 1);
+  assert.equal(detect(text, { strict: true }).length, 0);
+});
+
+test('only and skip filter by type', () => {
+  const text = 'موبايل 01065701624 وبريد salem@example.com';
+  assert.deepEqual(
+    detect(text, { only: [TYPES.EMAIL] }).map((s) => s.type),
+    [TYPES.EMAIL],
+  );
+  assert.deepEqual(
+    detect(text, { skip: [TYPES.EMAIL] }).map((s) => s.type),
+    [TYPES.MOBILE],
+  );
+});
+
+test('empty and non-string input is handled', () => {
+  assert.deepEqual(detect(''), []);
+  assert.deepEqual(detect(/** @type {any} */ (null)), []);
+});
+
+test('passports: Egyptian letter prefix, and a Saudi two-letter number', () => {
+  const eg = findPassports('جواز A12345678 وصورة');
+  assert.equal(eg.length, 1);
+  assert.equal(eg[0].country, 'EG');
+  const sa = findPassports('passport AB1234567 here');
+  assert.equal(sa.length, 1);
+  assert.equal(sa[0].country, 'SA');
+});
+
+test('passport recognizer does not double-count the Egyptian shape', () => {
+  const found = findPassports('A12345678');
+  assert.equal(found.length, 1);
+});
+
+test('tax IDs: the labelled form without dashes', () => {
+  const found = findTaxIds('الرقم الضريبي: 123456789');
+  assert.equal(found.length, 1);
+  const text = 'الرقم الضريبي: 123456789';
+  assert.equal(text.slice(found[0].start, found[0].end), '123456789');
+});
+
+test('coordinates: a lat,lon pair but not a list of numbers', () => {
+  const found = findCoordinates('الموقع 30.0444, 31.2357 هنا');
+  assert.equal(found.length, 1);
+  assert.equal(findCoordinates('الأسعار 10, 20, 30').length, 0);
+});
+
+test('names: honorifics and family-name runs', () => {
+  assert.equal(detect('الدكتور أحمد سالم').filter((s) => s.type === TYPES.NAME).length, 1);
+  assert.equal(detect('السيد محمود').filter((s) => s.type === TYPES.NAME).length, 1);
+});
+
+test('addresses: marker plus a known place, and place plus a number', () => {
+  assert.ok(detect('يسكن في شارع الجيش، طنطا').some((s) => s.type === TYPES.ADDRESS));
+  assert.ok(detect('الرياض 12345').some((s) => s.type === TYPES.ADDRESS));
+  assert.equal(detect('القاهرة كبيرة').filter((s) => s.type === TYPES.ADDRESS).length, 0);
 });

@@ -16,6 +16,7 @@ export function createVault({ ttlMs = 30 * 60 * 1000, max = 5000, now = () => Da
   }
 
   return {
+    /** @param {string} type @param {string} value */
     put(type, value) {
       sweep();
       const next = (counters.get(type) ?? 0) + 1;
@@ -28,7 +29,9 @@ export function createVault({ ttlMs = 30 * 60 * 1000, max = 5000, now = () => Da
       }
       return token;
     },
+    /** @param {string} token @returns {string | null} */
     get(token) {
+      /** @type {{value: string, type: string, expiresAt: number} | undefined} */
       const entry = entries.get(token);
       if (!entry) return null;
       if (entry.expiresAt <= now()) {
@@ -39,6 +42,15 @@ export function createVault({ ttlMs = 30 * 60 * 1000, max = 5000, now = () => Da
     },
     size() {
       return entries.size;
+    },
+    /** Put every token in a string back to its original value. */
+    /** @param {string} text @returns {string} */
+    restore(text) {
+      if (typeof text !== 'string') return text;
+      return text.replace(TOKEN_RE, (/** @type {string} */ token) => {
+        const entry = entries.get(token);
+        return entry && entry.expiresAt > now() ? entry.value : token;
+      });
     },
     clear() {
       entries.clear();
@@ -51,9 +63,14 @@ export function createVault({ ttlMs = 30 * 60 * 1000, max = 5000, now = () => Da
  * Streaming-safe restorer. Holds back a partial token so a token split across
  * two SSE chunks is still replaced, and never drops text on flush.
  */
+/**
+ * @param {ReturnType<typeof createVault>} vault
+ * @param {{maxTokenLength?: number}} [options]
+ */
 export function createRestorer(vault, { maxTokenLength = 40 } = {}) {
   let buffer = '';
 
+  /** @param {boolean} final @returns {string} */
   function drain(final) {
     let out = '';
     for (;;) {
@@ -85,6 +102,7 @@ export function createRestorer(vault, { maxTokenLength = 40 } = {}) {
   }
 
   return {
+    /** @param {string} chunk @returns {string} */
     push(chunk) {
       buffer += chunk;
       return drain(false);

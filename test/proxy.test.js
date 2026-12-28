@@ -1,123 +1,107 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { startProxy } from '../src/proxy.js';
+import test from 'node:test';
+import { createProxyServer } from '../src/proxy.js';
 
-const PHONE = '01012345678';
-const TICKET = `العميل أحمد محمود، موبايل ${PHONE}.`;
-
-function startFakeUpstream(handler) {
-  const server = http.createServer(async (req, res) => {
-    let raw = '';
-    for await (const chunk of req) raw += chunk;
-    handler(JSON.parse(raw), res);
-  });
+/**
+ * A stand-in for the provider: echoes back what it received, so the test can
+ * prove the model never saw the phone number and the client still gets it back.
+ */
+/**
+ * Close an HTTP server, dropping keep-alive sockets first: a plain close() waits
+ * for the client connection, and the test would hang instead of failing.
+ * @param {import('node:http').Server} server
+ */
+function closeServer(server) {
   return new Promise((resolve) => {
-    server.listen(0, '127.0.0.1', () => resolve({ server, port: server.address().port }));
+    server.closeAllConnections?.();
+    server.close(() => resolve());
   });
 }
 
-const stop = (server) => {
-  if (typeof server.closeAllConnections === 'function') server.closeAllConnections();
-  server.close();
-};
-
-const tokenIn = (body) => {
-  const content = body.messages.map((message) => message.content).join(' ');
-  const match = /\[\[PII_MOBILE_\d+\]\]/.exec(content);
-  return match ? match[0] : null;
-};
-
-test('the proxy redacts the request and restores a JSON response', async () => {
-  let seen = null;
-  const upstream = await startFakeUpstream((body, res) => {
-    seen = body;
-    const token = tokenIn(body);
-    res.writeHead(200, { 'content-type': 'application/json' });
-    res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: `تمام، هكلمه على ${token}` } }] }));
+function fakeUpstream() {
+  /** @type {string[]} */
+  const seen = [];
+  const server = http.createServer((request, response) => {
+    const chunks = [];
+    request.on('data', (chunk) => chunks.push(chunk));
+    request.on('end', () => {
+      const body = Buffer.concat(chunks).toString('utf8');
+      seen.push(body);
+      response.writeHead(200, { 'content-type': 'application/json' });
+      response.end(JSON.stringify({ choices: [{ message: { content: body } }] }));
+    });
   });
-  const proxy = await startProxy({ upstream: `http://127.0.0.1:${upstream.port}`, port: 0, logger: () => {} });
+  return { server, seen };
+}
 
-  const response = await fetch(`http://127.0.0.1:${proxy.port}/v1/chat/completions`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ model: 'test', messages: [{ role: 'user', content: TICKET }] }),
-  });
-  const payload = await response.json();
+test('the proxy redacts on the way out and restores on the way in', async () => {
+  const upstream = fakeUpstream();
+  await new Promise((resolve) => upstream.server.listen(0, resolve));
+  const upstreamPort = upstream.server.address().port;
 
-  assert.equal(response.status, 200);
-  assert.doesNotMatch(JSON.stringify(seen), /01012345678/, 'the upstream must never see the raw number');
-  assert.equal(payload.choices[0].message.content, `تمام، هكلمه على ${PHONE}`);
-
-  stop(proxy.server);
-  stop(upstream.server);
-});
-
-test('the proxy restores a token split across two SSE chunks', async () => {
-  const upstream = await startFakeUpstream((body, res) => {
-    const token = tokenIn(body);
-    const half = Math.floor(token.length / 2);
-    res.writeHead(200, { 'content-type': 'text/event-stream' });
-    res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: 'الرقم هو ' + token.slice(0, half) } }] })}\n\n`);
-    res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: token.slice(half) + ' ومتاح' } }] })}\n\n`);
-    res.write('data: [DONE]\n\n');
-    res.end();
-  });
-  const proxy = await startProxy({ upstream: `http://127.0.0.1:${upstream.port}`, port: 0, logger: () => {} });
-
-  const response = await fetch(`http://127.0.0.1:${proxy.port}/v1/chat/completions`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ model: 'test', stream: true, messages: [{ role: 'user', content: TICKET }] }),
-  });
-  const text = await response.text();
-  const deltas = text
-    .split('\n\n')
-    .filter((event) => event.startsWith('data: ') && !event.includes('[DONE]'))
-    .map((event) => JSON.parse(event.slice(6)).choices[0].delta.content);
-
-  assert.equal(deltas.join(''), `الرقم هو ${PHONE} ومتاح`);
-  for (const delta of deltas) assert.doesNotMatch(delta, /\[\[PII_/, 'no token fragment may reach the client');
-
-  stop(proxy.server);
-  stop(upstream.server);
-});
-
-test('the proxy logs counts, never values', async () => {
-  const lines = [];
-  const upstream = await startFakeUpstream((body, res) => {
-    res.writeHead(200, { 'content-type': 'application/json' });
-    res.end(JSON.stringify({ choices: [{ message: { content: 'ok' } }] }));
-  });
-  const proxy = await startProxy({
-    upstream: `http://127.0.0.1:${upstream.port}`,
+  /** @type {string[]} */
+  const log = [];
+  const proxy = createProxyServer({
+    upstream: `http://127.0.0.1:${upstreamPort}/v1`,
     port: 0,
-    logger: (line) => lines.push(JSON.stringify(line)),
+    log: (line) => log.push(line),
   });
+  await new Promise((resolve) => proxy.listen(0, resolve));
+  const proxyPort = proxy.address().port;
 
-  await fetch(`http://127.0.0.1:${proxy.port}/v1/chat/completions`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ model: 'test', messages: [{ role: 'user', content: TICKET }] }),
-  });
+  try {
+    const response = await fetch(`http://127.0.0.1:${proxyPort}/v1/chat/completions`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ model: 'x', messages: [{ role: 'user', content: 'موبايل 01065701624' }] }),
+    });
+    const payload = await response.json();
 
-  assert.equal(lines.length, 1);
-  assert.doesNotMatch(lines[0], /01012345678/);
-  assert.match(lines[0], /"redactions":\{[^}]*"MOBILE":1/);
-
-  stop(proxy.server);
-  stop(upstream.server);
+    assert.equal(upstream.seen.length, 1);
+    assert.doesNotMatch(upstream.seen[0], /01065701624/, 'the model must not see the number');
+    assert.match(upstream.seen[0], /\[\[PII_MOBILE_1\]\]/);
+    assert.match(payload.choices[0].message.content, /01065701624/, 'the client gets the value back');
+    assert.ok(log.some((line) => line.includes('proxied')));
+  } finally {
+    await closeServer(proxy);
+    await closeServer(upstream.server);
+  }
 });
 
-test('health reports the upstream and the vault size', async () => {
-  const upstream = await startFakeUpstream((body, res) => {
-    res.writeHead(200, { 'content-type': 'application/json' });
-    res.end('{}');
+test('a broken upstream becomes a 502 with a JSON error', async () => {
+  const proxy = createProxyServer({ upstream: 'http://127.0.0.1:1/v1', port: 0 });
+  await new Promise((resolve) => proxy.listen(0, resolve));
+  const proxyPort = proxy.address().port;
+  try {
+    const response = await fetch(`http://127.0.0.1:${proxyPort}/v1/chat/completions`, { method: 'POST', body: '{}' });
+    assert.equal(response.status, 502);
+    const payload = await response.json();
+    assert.ok(payload.error.message);
+  } finally {
+    await closeServer(proxy);
+  }
+});
+
+test('a non-JSON body is forwarded untouched and logged', async () => {
+  const upstream = fakeUpstream();
+  await new Promise((resolve) => upstream.server.listen(0, resolve));
+  const upstreamPort = upstream.server.address().port;
+  /** @type {string[]} */
+  const log = [];
+  const proxy = createProxyServer({
+    upstream: `http://127.0.0.1:${upstreamPort}/v1`,
+    port: 0,
+    log: (line) => log.push(line),
   });
-  const proxy = await startProxy({ upstream: `http://127.0.0.1:${upstream.port}`, port: 0, logger: () => {} });
-  const health = await (await fetch(`http://127.0.0.1:${proxy.port}/health`)).json();
-  assert.equal(health.ok, true);
-  assert.equal(typeof health.vaultSize, 'number');
-  stop(proxy.server);
-  stop(upstream.server);
+  await new Promise((resolve) => proxy.listen(0, resolve));
+  const proxyPort = proxy.address().port;
+  try {
+    await fetch(`http://127.0.0.1:${proxyPort}/v1/chat/completions`, { method: 'POST', body: 'not json' });
+    assert.equal(upstream.seen[0], 'not json');
+    assert.ok(log.some((line) => line.includes('not JSON')));
+  } finally {
+    await closeServer(proxy);
+    await closeServer(upstream.server);
+  }
 });

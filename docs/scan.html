@@ -1,0 +1,34 @@
+<!doctype html><meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: #0F0F14; }
+  body { padding: 26px; }
+  .window { background: #0F0F14; border: 1px solid #1F2A33; border-radius: 14px; overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,.45); }
+  .bar { display: flex; align-items: center; gap: 8px; padding: 12px 16px; background: #131820; border-bottom: 1px solid #1F2A33; }
+  .dot { width: 11px; height: 11px; border-radius: 50%; }
+  .title { margin-left: 12px; color: #7A8B99; font: 13px 'JetBrains Mono', 'DejaVu Sans Mono', monospace; }
+  .body { padding: 18px 24px 22px; font: 12.5px/1.7 'JetBrains Mono', 'DejaVu Sans Mono', monospace; color: #E6EDF3; white-space: pre-wrap; }
+  .cmd { color: #F4F7FA; margin-top: 12px; }
+  .cmd:first-child { margin-top: 0; }
+  .prompt { color: #57C08A; }
+</style>
+<div class="window">
+  <div class="bar">
+    <span class="dot" style="background:#E06C63"></span>
+    <span class="dot" style="background:#D8A657"></span>
+    <span class="dot" style="background:#57C08A"></span>
+    <span class="title">pii scan · what is in this sentence, and where</span>
+  </div>
+  <div class="body">
+<div class="cmd"><span class="prompt">$ </span>pii scan "العميل سالم الحمادي، موبايل 01065701624، بريد salem@example.com، الرقم القومي 25705130725501."</div>
+findings: 4
+  NAME      1
+  MOBILE    1
+  EMAIL     1
+  EG_NID    1
+  NAME         7-19   valid   "سالم الحمادي"
+  MOBILE      28-39   valid   "01065701624"
+  EMAIL       46-63   valid   "salem@example.com"
+  EG_NID      78-92   valid   "25705130725501"
+
+  </div>
+</div>

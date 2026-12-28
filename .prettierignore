@@ -1,0 +1,5 @@
+node_modules
+coverage
+docs/*.html
+fixtures
+package-lock.json

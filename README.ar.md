@@ -1,188 +1,166 @@
 <p align="center">
-  <img src="docs/banner.png" alt="Arabic PII Redaction by OrcaTech">
+  <img src="docs/banner.png" alt="arabic-pii-redaction من OrcaTech">
 </p>
 
-<p align="center">شيل بياناتك الشخصية قبل ما توصل لأي LLM · بروكسي متوافق مع OpenAI · توكنز عكسية · MIT</p>
+<p align="center">شيل البيانات الشخصية المصرية والسعودية والإماراتية قبل ما توصل لأي موديل: 18 نوع كيان، ست سياسات إخفاء، خزنة قابلة للاسترجاع، وبروكسي محلي متوافق مع OpenAI</p>
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-1F6FA5" alt="MIT license"></a>
-  <img src="https://img.shields.io/badge/node-%3E%3D18-339933?logo=node.js&logoColor=white" alt="Node 18 or newer">
-  <img src="https://img.shields.io/badge/tests-34%20passing-2ea44f" alt="34 tests passing">
-  <img src="https://img.shields.io/badge/PRs-welcome-brightgreen" alt="PRs welcome">
-  <a href="https://github.com/OrcaTech-team/arabic-pii-redaction/stargazers"><img src="https://img.shields.io/github/stars/OrcaTech-team/arabic-pii-redaction?style=social" alt="GitHub stars"></a>
+  <img src="https://img.shields.io/badge/node-%3E%3D18-339933?logo=node.js&logoColor=white" alt="Node 18 أو أحدث">
+  <img src="https://img.shields.io/badge/tests-69%20passing-2ea44f" alt="69 اختبارًا ناجحًا">
+  <img src="https://img.shields.io/badge/coverage-99%25%20lines-2ea44f" alt="تغطية 99%">
 </p>
 
-<p align="center">
-  <a href="#quick-start">البدء السريع</a> · <a href="#what">بيكشف إيه</a> · <a href="#bench">الأرقام</a> · <a href="README.md">English</a> · <a href="https://orcatech.online">OrcaTech</a>
-</p>
-
-<p align="center"><strong>Developed by the OrcaTech team</strong> · <a href="https://orcatech.online">orcatech.online</a></p>
+<p align="center"><strong>من فريق OrcaTech</strong> · <a href="https://orcatech.online">orcatech.online</a> · <a href="README.md">English</a></p>
 
 # arabic-pii-redaction
 
-<a id="quick-start"></a>
-
-من فولدر جديد (أو بعد فك الزيب)، مفيش أي تثبيت:
-
 ```bash
-node src/cli.js redact "العميل أحمد محمود، موبايل 01012345678"
+npm install arabic-pii-redaction
+npx pii scan "العميل سالم الحمادي، موبايل 01065701624"
+npx pii redact "العميل سالم الحمادي، موبايل 01065701624" --policy token
 ```
-
-```
-العميل [[PII_NAME_1]]، موبايل [[PII_MOBILE_1]]
-```
-
-عايز الأمر القصير؟ `npm install -g .` مرة واحدة، وبعدها كل `arabic-pii-redaction …` تحت بيشتغل زي ما هو مكتوب (الأمثلة بالأمر القصير).
-
-أدوات حجب البيانات الشخصية بتتعامل مع العربي كحاجة إضافية: صيغ التليفونات غلط، والنص العربي بيتلخبط، ومحدش بياخد باله من الرقم القومي (١٤ رقم) ولا الهوية السعودية (١٠ أرقام). الأداة دي بتبدأ من هنا.
-
-![terminal](docs/terminal.png)
-
-![before and after](docs/before-after.png)
-
----
-
-<a id="what"></a>
-
-## بيكشف إيه
-
-| النوع | القاعدة | التحقق |
-| --- | --- | --- |
-| `EG_NID` | الرقم القومي المصري، ١٤ رقم، بيبدأ بـ ٢ أو ٣ | رقم التحقق المنشور + تاريخ الميلاد + كود المحافظة |
-| `SA_ID` | الهوية السعودية والإقامة، ١٠ أرقام بتبدأ بـ ١ أو ٢ | رقم تحقق من عائلة Luhn |
-| `AE_EID` | الهوية الإماراتية، `784` + ١٢ رقم | رقم تحقق Luhn |
-| `MOBILE` | موبايلات مصر والسعودية والإمارات، محلي ودولي (`010…`، `+2010…`، `002010…`، `05…`، `+9665…`، `009665…`، `+9715…`) | البادئة والطول |
-| `IBAN` | مصر (٢٩)، السعودية (٢٤)، الإمارات (٢٣) | mod-97 |
-| `CARD` | من ١٣ لـ ١٩ رقم، بادئة ٣–٦ | Luhn |
-| `NAME` | كلمتين عربيتين ورا بعض من قاموس الأسماء، ومعاهم المركّب زي `عبد الله` | قاموس فيه ٣٩٥ اسم |
-| `ADDRESS` | علامة عنوان (`شارع`، `حي`، `برج`، `ميدان`، `طريق`) أو رقم عمارة جنب محافظة/مدينة معروفة | قاموس أماكن مصرية وسعودية وإماراتية |
-
-الأرقام العربية (`٠١٢٣٤٥٦٧٨٩` و`۰۱۲۳۴۵۶۷۸۹`) بتتقري كأرقام، فالرقم القومي المكتوب بيها بيتكشف برضه.
-
-## وضعين، والفرق بينهم
-
-```bash
-arabic-pii-redaction redact --file ticket.txt                     # توكنز عكسية في نفس الجلسة
-arabic-pii-redaction redact --file ticket.txt --mode non-reversible
-arabic-pii-redaction redact --file ticket.txt --strict            # اللي رقم تحققه سليم بس
-```
-
-- **عكسي** (الافتراضي): كل قيمة بتتحول لتوكن زي `[[PII_MOBILE_1]]` محفوظ في vault في الذاكرة بمدة صلاحية، فرد إجابة الموديل بترجع زي ما هي. مفيش أي حاجة بتتكتب على الديسك.
-- **غير عكسي**: القيمة بتتحول لـ `[REDACTED:MOBILE]`. مفيش vault ومفيش رجوع.
-- **strict**: بيحجب بس الأرقام اللي رقم تحققها سليم. أخطاء أقل، بس رقم مكتوب غلط ممكن يعدي.
-
-## استخدمه بروكسي قدام أي API متوافق مع OpenAI
-
-```bash
-arabic-pii-redaction proxy --upstream https://api.openai.com --port 8787
-```
-
-```python
-from openai import OpenAI
-
-client = OpenAI(base_url="http://127.0.0.1:8787/v1", api_key="sk-...")
-client.chat.completions.create(
-    model="gpt-4o-mini",
-    messages=[{"role": "user", "content": "العميل أحمد محمود، موبايل 01012345678"}],
-)
-```
-
-الطلب بيتحجب وهو خارج، والإجابة بترجع لأصلها وهي داخلة. الـstreaming (`stream: true`) شغال: التوكن لو اتقسم على جزئين في الـSSE بيتحجز ويتصلّح مرة واحدة، فالعميل ما بيشوفش نص توكن وما بيضيعش نص.
-
-اللوج فيه أعداد ووقت بس:
-
-```json
-{"ts":"2026-12-28T05:07:18.339Z","status":200,"stream":false,"redactions":{"NAME":1,"MOBILE":1},"vaultSize":2,"ms":2}
-```
-
-فحص الصحة: `GET /health`.
-
-## استخدمه كمكتبة
 
 ```js
-import { redactText, redactRequest, restoreResponse, createVault } from 'arabic-pii-redaction';
+import { redactText, scan, createVault } from 'arabic-pii-redaction';
+
+const text = 'العميل سالم الحمادي، موبايل 01065701624، بريد salem@example.com';
+
+scan(text).counts;                       // { NAME: 1, MOBILE: 1, EMAIL: 1 }
+redactText(text, { policy: 'label' }).text;
+// 'العميل [NAME]، موبايل [MOBILE]، بريد [EMAIL]'
 
 const vault = createVault();
-const redacted = redactText('موبايل 01012345678', { vault });
-// redacted.text      -> 'موبايل [[PII_MOBILE_1]]'
-// redacted.counts    -> { MOBILE: 1 }
-
-restoreResponse(redacted.text, vault); // 'موبايل 01012345678'
-
-// أو احجب جسم طلب OpenAI كامل
-const { body, counts } = redactRequest({ messages: [{ role: 'user', content: '…' }] }, { vault });
+const safe = redactText(text, { policy: 'token', vault });
+vault.restore(safe.text);                // الجملة الأصلية تاني
 ```
 
-`detect(text)` بيرجع المقاطع (`type`، `start`، `end`، `valid`) لو عايز تبني pipeline بتاعك.
+<p align="center">
+  <img src="docs/scan.png" alt="pii scan بيعرض كل نتيجة بمكانها في النص">
+</p>
 
-<a id="bench"></a>
+`scan` بيقول إيه اللي في النص وفين: النوع، ومكان البداية والنهاية، وهل الـchecksum اتفق، وأنهي recognizer لقاه. مش بيطبع القيمة كأنها آمنة، بيعرضلك المكان عشان تقرر.
 
-## الدقة
+## بيلاقي إيه
 
-كل رقم تحت جاي من `npm run bench` على `fixtures/corpus.jsonl`، والكوربس بيتولد من `scripts/build-corpus.mjs`. الكوربس فيه ٥٨ مستند و١١٠ قيمة معلّمة: تذاكر دعم مصرية، سجلات سعودية وإماراتية، فواتير فيها كروت وعناوين، رسايل عربي/إنجليزي مختلطة، عقود، عشرة مستندات مليانة أرقام لازم ما تتلمسش، واتناشر حالة صعبة متعمولة بأخذ رقم سليم وتغيير رقم واحد فيه عشان رقم التحقق يبوظ.
+| النوع | إيه هو | بيتعرف إزاي |
+| --- | --- | --- |
+| `EG_NID` | الرقم القومي المصري | 14 رقم، شكل المحافظة وتاريخ الميلاد، ورقم تحقق |
+| `SA_ID` | الهوية/الإقامة السعودية | 10 أرقام تبدأ بـ1 أو 2، Luhn |
+| `AE_EID` | الهوية الإماراتية | `784-YYYY-NNNNNNN-C`، Luhn |
+| `PASSPORT` | جواز مصري وسعودي | `A` + 8 أرقام، أو حرف + 7-8 أرقام |
+| `TAX_ID` | الرقم الضريبي المصري | `123-456-789` أو 9 أرقام بعد كلمة ضريبي |
+| `IBAN` | مصر والسعودية والإمارات | الطول لكل دولة + mod-97 |
+| `CARD` | بطاقات الدفع | 13-19 رقم، Luhn، بمسافات أو شرطات |
+| `MOBILE` | موبايلات مصر والسعودية والإمارات | محلي و`+20` و`0020` و`00966` و`00971` |
+| `LANDLINE` | أرضي | أكواد 2/3/4x-9x (مصر)، 11-17 (السعودية)، 2-9 (الإمارات) |
+| `EMAIL` | بريد إلكتروني | الجزء المحلي والدومين ووسم + |
+| `URL` | لينكات | http وhttps وwww مع الـquery |
+| `IP` | IPv4 وIPv6 | فحص النطاقات وضغط `::` |
+| `DOB` | تاريخ ميلاد | `dd/mm/yyyy` و`yyyy-mm-dd` و`12 مارس 1985` |
+| `GEO` | إحداثيات | خط عرض وخط طول مع بعض |
+| `PLATE` | لوحة مصرية | ثلاث حروف عربية متباعدة و4 أرقام |
+| `USERNAME` | حساب سوشيال | `@name` ومش جزء من بريد |
+| `NAME` | اسم عربي | قائمة أسماء أولى وعائلات مع الألقاب |
+| `ADDRESS` | عنوان عربي | علامة + مكان، رقم + مكان، مكان + رقم بريدي |
 
-الوضع الافتراضي:
+الأرقام العربية (`٠١٢٣`) بتتقري كإنجليزي من غير ما مكان أي حرف يتغير، فالرقم القومي المكتوب بالعربي بيتلقى برضه.
 
-| | precision | recall | F1 |
-| --- | --- | --- | --- |
-| كل الأنواع | ٩٠.٢٪ | ١٠٠٪ | ٩٤.٨٪ |
+<p align="center">
+  <img src="docs/types.png" alt="pii types بيعرض كل الأنواع بوصفها">
+</p>
 
-الوضع الصارم (`--strict`):
+## ست سياسات، لأن boolean واحد مش كفاية
 
-| | precision | recall | F1 |
-| --- | --- | --- | --- |
-| كل الأنواع | ١٠٠٪ | ٩٤.٥٪ | ٩٧.٢٪ |
+| السياسة | الناتج | تستخدمها في إيه |
+| --- | --- | --- |
+| `label` | `[EMAIL]` | لوجات وتذاكر وأي حاجة إنسان بيقراها |
+| `mask` | `s***@e***.com` | محادثات دعم محتاجة الشكل |
+| `hash` | `EMAIL:f5d5dc4a` | تحليلات محتاجة تربط صفوف من غير ما تشوف القيمة |
+| `token` | `[[PII_EMAIL_1]]` | محادثة موديل محتاجة تفضل مفهومة |
+| `remove` | (لا شيء) | تصدير مش المفروض يحمل الحقل |
+| `keep` | القيمة | أنواع انت قررت إنها مش بيانات شخصية |
 
-الـ١٢ حالة اللي بتتحجب غلط في الوضع الافتراضي هي بالظبط الحالات الصعبة: أرقام شكلها رقم قومي أو كارت بس رقم التحقق بتاعها باظ. وده المقصود في أداة حجب — الحجب الزيادة أرخص من التسريب — و`--strict` موجود لما الدقة تبقى أهم.
+```json
+{
+  "default": "mask",
+  "types": { "EMAIL": "hash", "NAME": "label" },
+  "allow": ["URL"],
+  "salt": "سر الفريق",
+  "labels": { "EMAIL": "بريد" }
+}
+```
 
-`npm test` بيثبّت الأرقام دي: ٣٤ تست، فيهم حدود الكوربس، وتوكن متقسم على جزئين SSE، وقواعد رقم التحقق للتلات بلاد.
+<p align="center">
+  <img src="docs/redact.png" alt="نفس الجملة بأربع سياسات">
+</p>
 
-### اللي الأرقام مش بتغطيه
+## القياس على كوربس مُعلَّم
 
-- **الأسماء اللي برّه القاموس بتفوت.** على `fixtures/holdout.jsonl` (خمس مستندات مكتوبة بإيد بأسماء مش في القاموس)، الأرقام المنظمة ١٢/١٢ والأسماء ٠/٥. الـrecall ١٠٠٪ في الكوربس الأساسي جزء منه إن الكوربس بيستخدم نفس قاموس الأسماء. الاستخدام الحقيقي محتاج قاموس من بياناتك، أو موديل NER قدامه.
-- **الكوربس متولّد صناعيًا.** القيم متولدة بقواعد رقم التحقق المنشورة، مش مجموعة من ناس حقيقيين، فالأرقام شكلها حقيقي بس محدش بياناته الحقيقية.
-- **اللهجات مش متغطية.** الكشف قواعد وقواميس، مش موديل لغوي.
-
-## حدود معروفة
-
-- الـvault في الذاكرة. لو أعدت تشغيل البروكسي التوكنز ما ترجعش (وده مقصود — مفيش أي حاجة بتتخزن).
-- بيفهم صيغة SSE بتاعة OpenAI بس (`data: {…}` وجواها `choices[].delta.content`). أي صيغة streaming تانية بتعدي زي ما هي.
-- البروكسي بيشتغل HTTP. حطه ورا حاجة بتعمل TLS لو هيخرج برّه localhost.
-- كاشف الأسماء والعناوين قاموس. دقيق في اللي يعرفه وأعمى عن اللي ما يعرفهوش.
-
-## الأوامر
+`fixtures/corpus.jsonl` فيه 58 مستند و110 قيمة معلّمة بالإيد. `npm run bench`:
 
 ```
-arabic-pii-redaction redact [text] [--file FILE] [--mode reversible|non-reversible] [--strict] [--no-names] [--no-addresses] [--json]
-arabic-pii-redaction proxy --upstream URL [--port 8787] [--mode …] [--strict] [--no-names] [--no-addresses]
-arabic-pii-redaction bench [--corpus FILE] [--strict] [--json]
-arabic-pii-redaction demo
-arabic-pii-redaction types
+documents : 58 (7213 characters)
+labels    : 110 · predicted: 122
+overall   : precision 90.2% · recall 100.0% · f1 94.8%
+           tp 110 · fp 12 · fn 0
+speed     : 229.0 µs per KB
 ```
 
-متغيرات البيئة: `PORT`، `ARABIC_PII_UPSTREAM`.
+ومع `--strict` (اللي الـchecksum بتاعه صح بس): precision 99.0% وrecall 94.5%. الـ12 false positive كلهم أرقام مراجع داخلية شكلها زي الرقم القومي ورقم تحققها غلط، وإخفاؤها هو المطلوب. التفاصيل لكل نوع في [docs/benchmark.md](docs/benchmark.md).
 
-## التطوير
+<p align="center">
+  <img src="docs/bench.png" alt="pii bench بيقيّم الكوربس لكل نوع">
+</p>
+
+## البروكسي: إخفاء خارج، واسترجاع داخل
 
 ```bash
-cd arabic-pii-redaction   # بعد git clone أو فك الزيب
-npm test          # ٣٤ تست، من غير أي تثبيت
-npm run bench     # precision و recall على الكوربس
-npm run demo      # قبل وبعد على تذكرة واحدة
-node scripts/build-corpus.mjs   # يعيد توليد fixtures/corpus.jsonl (بنفس النتيجة كل مرة)
-node scripts/build-holdout.mjs  # يعيد توليد fixtures/holdout.jsonl
-node scripts/make-images.mjs    # يعيد توليد HTML اللي وراه docs/*.png
+OPENAI_BASE_URL=http://127.0.0.1:8787/v1 npx pii proxy --upstream https://api.openai.com/v1
 ```
 
-مفيش build step، مفيش dependencies وقت التشغيل، ومفيش أي اتصال بالشبكة غير الـupstream بتاع البروكسي.
+البروكسي بيخفي جسم الطلب بسياسة `token`، يبعته، ويرجّع التوكنات في الرد. المزوّد عمره ما يشوف القيمة، وعميلك بيوصله القيمة تاني، وكل طلب بيتسجل بعدد الأنواع (مش القيم). وأي جسم مش JSON بيتبعت زي ما هو مع سطر في اللوج بدل ما يترمي.
 
-## الترخيص
+## سطر الأوامر
 
-MIT © OrcaTech
+```bash
+pii scan "text"
+pii scan --file in.txt --json
+pii redact "text" --policy mask
+pii redact "text" --config pii.json --out clean.txt
+pii types
+pii policy --config pii.json
+pii bench --strict
+pii demo
+pii proxy --upstream URL
+```
+
+أكواد الخروج: `0` نظيف، `1` فيه نتائج مع `--fail-on-findings`، `2` خطأ استخدام. وكل أمر بياخد `--json`.
+
+## بوابة الجودة
+
+```bash
+npm run lint            # eslint
+npm run types           # tsc --checkJs صارم
+npm test                # 69 اختبارًا
+npm run test:coverage   # 99% سطور
+node scripts/check-corpus.mjs
+```
+
+الاختبارات بتشغّل سيرفر HTTP محلي حقيقي للبروكسي، وبتنادي الـCLI الحقيقي في كل أمر، وبتقيّم الكوربس المعلّم. والـCI بيشغّل lint وtypes والاختبارات على Node 18 و20 و22، وبعدها بيعمل pack وينصّب الحزمة في مجلد نضيف ويشغّل الأمر منها.
+
+## الحدود
+
+- الـname recognizer قائمة أسماء. الاسم المكتوب بتهجئة غريبة أو اسم أجنبي بالعربي بيتفوّت، وده الفرق المعروف.
+- مصر والسعودية والإمارات مغطاة بالـchecksums وصيغ التليفون؛ باقي الدول العربية على الأنماط العامة بس.
+- الكشف حتمي وبلا إنترنت: مفيش موديل في مسار الكشف.
+- `keep` متاح ومسجّل، مش ممنوع: الفريق ممكن يقرر إن نوع مش بيانات شخصية، والتقرير بيوضح القرار في كل نتيجة.
+- البروكسي بيتعامل مع جسم JSON. استرجاع البث لكل قطعة موجود في `createRestorer`، والـCLI لسه مش موصّله.
+
+## الرخصة
+
+MIT — راجع [LICENSE](LICENSE).
 
 ---
 
-<p align="center">
-  <img src="docs/mark.png" alt="OrcaTech" width="44" height="44"><br>
-  <strong>Developed by the OrcaTech team</strong> · <a href="https://orcatech.online">orcatech.online</a>
-</p>
+<p align="center"><strong>من فريق OrcaTech</strong> · <a href="https://orcatech.online">orcatech.online</a> · MIT</p>

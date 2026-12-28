@@ -1,0 +1,43 @@
+<!doctype html><meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: #0F0F14; }
+  body { padding: 26px; }
+  .window { background: #0F0F14; border: 1px solid #1F2A33; border-radius: 14px; overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,.45); }
+  .bar { display: flex; align-items: center; gap: 8px; padding: 12px 16px; background: #131820; border-bottom: 1px solid #1F2A33; }
+  .dot { width: 11px; height: 11px; border-radius: 50%; }
+  .title { margin-left: 12px; color: #7A8B99; font: 13px 'JetBrains Mono', 'DejaVu Sans Mono', monospace; }
+  .body { padding: 18px 24px 22px; font: 12.5px/1.7 'JetBrains Mono', 'DejaVu Sans Mono', monospace; color: #E6EDF3; white-space: pre-wrap; }
+  .cmd { color: #F4F7FA; margin-top: 12px; }
+  .cmd:first-child { margin-top: 0; }
+  .prompt { color: #57C08A; }
+</style>
+<div class="window">
+  <div class="bar">
+    <span class="dot" style="background:#E06C63"></span>
+    <span class="dot" style="background:#D8A657"></span>
+    <span class="dot" style="background:#57C08A"></span>
+    <span class="title">pii types · the entity types this build knows</span>
+  </div>
+  <div class="body">
+<div class="cmd"><span class="prompt">$ </span>pii types</div>
+EG_NID    Egyptian national ID       14 digits: century, date of birth, governorate, serial and a check digit.
+SA_ID     Saudi national ID or Iqama 10 digits starting with 1 (citizen) or 2 (resident), Luhn check.
+AE_EID    Emirates ID                15 digits, 784-YYYY-NNNNNNN-C, Luhn check.
+PASSPORT  Passport number            Egyptian A + 8 digits, or a Saudi letter prefix + 7 to 8 digits.
+TAX_ID    Egyptian tax registration number 9 digits, usually written 3-3-3.
+IBAN      IBAN                       Egypt (29), Saudi Arabia (24) and the UAE (23), mod-97 checked.
+CARD      Payment card               13 to 19 digits, Luhn checked, spaces and dashes allowed.
+MOBILE    Mobile number              Egyptian 010/011/012/015, Saudi 05, UAE 05, in local or international form.
+LANDLINE  Landline                   Egyptian and Gulf area codes with a 7 or 8 digit subscriber number.
+EMAIL     Email address              ASCII local part, a domain with at least one dot, optional plus tag.
+URL       URL                        http, https and www links, including the query string.
+IP        IP address                 IPv4 and IPv6.
+DOB       Date of birth              dd/mm/yyyy, yyyy-mm-dd and Arabic month names, with a plausible birth year.
+GEO       Coordinates                A latitude and longitude pair written together.
+PLATE     Egyptian plate             Three Arabic letters and up to four digits, as printed on the plate.
+USERNAME  Social handle              An @handle that is not part of an email address.
+NAME      Arabic name                One to four words from the given-name and family-name gazetteers, honouring honorifics.
+ADDRESS   Arabic address             A governorate or city plus a street, building or district marker.
+
+  </div>
+</div>

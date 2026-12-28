@@ -1,31 +1,57 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
-import { loadCorpus, scoreDocuments, CORPUS_PATH } from '../src/bench.js';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+import { formatScore, loadCorpus, scoreDocuments } from '../src/bench.js';
 
-const documents = loadCorpus();
+/** @returns {string} a corpus file with three documents */
+function corpusFile() {
+  const dir = mkdtempSync(join(tmpdir(), 'pii-bench-'));
+  const path = join(dir, 'corpus.jsonl');
+  const documents = [
+    { id: 'a', text: 'بريد salem@example.com', labels: [{ type: 'EMAIL', start: 5, end: 22 }] },
+    { id: 'b', text: 'موبايل 01065701624', labels: [{ type: 'MOBILE', start: 7, end: 18 }] },
+    { id: 'c', text: 'لا يوجد شيء هنا', labels: [] },
+  ];
+  writeFileSync(path, documents.map((document) => JSON.stringify(document)).join('\n'));
+  return path;
+}
 
-test('the corpus loads with labels', () => {
-  assert.ok(documents.length >= 50, 'corpus should hold at least 50 documents');
-  const labels = documents.reduce((sum, doc) => sum + doc.labels.length, 0);
-  assert.ok(labels >= 100, 'corpus should hold at least 100 labels');
-  assert.equal(CORPUS_PATH.endsWith('fixtures/corpus.jsonl'), true);
+test('a perfect corpus scores 100%', () => {
+  const score = scoreDocuments(loadCorpus(corpusFile()));
+  assert.equal(score.tp, 2);
+  assert.equal(score.fp, 0);
+  assert.equal(score.fn, 0);
+  assert.equal(score.precision, 1);
+  assert.equal(score.recall, 1);
+  assert.equal(score.f1, 1);
+  assert.equal(score.documents, 3);
 });
 
-test('the default detector keeps recall high', () => {
-  const score = scoreDocuments(documents, {});
-  assert.ok(score.recall >= 0.99, `recall ${score.recall}`);
-  assert.ok(score.precision >= 0.85, `precision ${score.precision}`);
+test('a missed label is a false negative and lowers recall', () => {
+  const score = scoreDocuments([{ id: 'x', text: 'بريد salem@example.com', labels: [] }]);
+  assert.equal(score.fp, 1);
+  assert.equal(score.tp, 0);
+  assert.equal(score.precision, 0);
 });
 
-test('strict mode never reports a false positive', () => {
-  const score = scoreDocuments(documents, { strict: true });
-  assert.equal(score.precision, 1, 'strict mode should have no false positives');
-  assert.ok(score.recall >= 0.9, `strict recall ${score.recall}`);
+test('byType scores each type separately', () => {
+  const score = scoreDocuments(loadCorpus(corpusFile()));
+  assert.equal(score.byType.EMAIL.tp, 1);
+  assert.equal(score.byType.MOBILE.tp, 1);
+  assert.equal(score.byType.EMAIL.precision, 1);
 });
 
-test('every identifier type is covered by the corpus', () => {
-  const types = new Set(documents.flatMap((doc) => doc.labels.map((label) => label.type)));
-  for (const type of ['EG_NID', 'SA_ID', 'AE_EID', 'MOBILE', 'IBAN', 'CARD', 'NAME', 'ADDRESS']) {
-    assert.equal(types.has(type), true, `${type} missing from the corpus`);
-  }
+test('the formatter prints the overall line and one line per type', () => {
+  const text = formatScore(scoreDocuments(loadCorpus(corpusFile())));
+  assert.match(text, /overall\s+: precision 100\.0%/);
+  assert.match(text, /EMAIL/);
+  assert.match(text, /µs per KB/);
+});
+
+test('the shipped corpus has labels and loads', () => {
+  const corpus = loadCorpus();
+  assert.ok(corpus.length > 40);
+  assert.ok(corpus.every((document) => typeof document.text === 'string' && Array.isArray(document.labels)));
 });

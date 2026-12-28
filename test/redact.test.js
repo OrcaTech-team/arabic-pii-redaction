@@ -1,63 +1,74 @@
-import test from 'node:test';
 import assert from 'node:assert/strict';
-import { redactText, redactRequest, restoreResponse } from '../src/redact.js';
+import test from 'node:test';
+import { redactRequest, redactText, restoreResponse } from '../src/redact.js';
 import { createVault } from '../src/vault.js';
 
-const TICKET = 'العميل أحمد محمود، موبايل 01012345678، والآيبان EG380019000500000000263180002.';
+const SAMPLE = 'العميل سالم الحمادي، موبايل 01065701624، بريد salem@example.com، تاريخ الميلاد 1985-03-12.';
 
-test('reversible mode round trips the original text', () => {
+test('label policy replaces every value with a type label', () => {
+  const result = redactText(SAMPLE, { policy: 'label' });
+  assert.match(result.text, /\[NAME\]/);
+  assert.match(result.text, /\[MOBILE\]/);
+  assert.match(result.text, /\[EMAIL\]/);
+  assert.match(result.text, /\[DOB\]/);
+  assert.doesNotMatch(result.text, /01065701624/);
+  assert.doesNotMatch(result.text, /salem@example\.com/);
+  assert.deepEqual(result.counts, { NAME: 1, MOBILE: 1, EMAIL: 1, DOB: 1 });
+});
+
+test('findings never carry the raw value', () => {
+  const result = redactText(SAMPLE, { policy: 'mask' });
+  const serialized = JSON.stringify(result.findings);
+  assert.doesNotMatch(serialized, /01065701624/);
+  assert.doesNotMatch(serialized, /salem@example\.com/);
+  assert.deepEqual(Object.keys(result.findings[0]).sort(), [
+    'confidence',
+    'end',
+    'policy',
+    'recognizer',
+    'start',
+    'type',
+    'valid',
+  ]);
+});
+
+test('token policy is reversible through the vault', () => {
   const vault = createVault();
-  const redacted = redactText(TICKET, { vault, mode: 'reversible' });
-  assert.match(redacted.text, /\[\[PII_NAME_1\]\]/);
-  assert.match(redacted.text, /\[\[PII_MOBILE_1\]\]/);
-  assert.doesNotMatch(redacted.text, /01012345678/);
-  assert.equal(restoreResponse(redacted.text, vault), TICKET);
+  const result = redactText(SAMPLE, { policy: 'token', vault });
+  assert.match(result.text, /\[\[PII_MOBILE_1\]\]/);
+  const restored = vault.restore(result.text);
+  assert.equal(restored, SAMPLE);
 });
 
-test('non-reversible mode leaves no way back', () => {
-  const redacted = redactText(TICKET, { mode: 'non-reversible' });
-  assert.match(redacted.text, /\[REDACTED:MOBILE\]/);
-  assert.equal(redacted.vault.size(), 0);
+test('legacy mode names still work', () => {
+  const reversible = redactText(SAMPLE, { mode: 'reversible', vault: createVault() });
+  assert.match(reversible.text, /\[\[PII_/);
+  const fixed = redactText(SAMPLE, { mode: 'non-reversible' });
+  assert.match(fixed.text, /\[EMAIL\]/);
 });
 
-test('counts and findings never carry a raw value', () => {
-  const redacted = redactText(TICKET);
-  const serialized = JSON.stringify({ counts: redacted.counts, findings: redacted.findings });
-  assert.doesNotMatch(serialized, /01012345678/);
-  assert.doesNotMatch(serialized, /أحمد/);
-  assert.equal(redacted.counts.MOBILE, 1);
-  assert.equal(redacted.findings[0].length > 0, true);
+test('a config file shape is honoured', () => {
+  const result = redactText(SAMPLE, { config: { default: 'mask', types: { EMAIL: 'hash' }, allow: ['DOB'] } });
+  assert.match(result.text, /EMAIL:[0-9a-f]{8}/);
+  assert.match(result.text, /1985-03-12/, 'allow keeps the date');
+  assert.match(result.text, /\*\*\*\*\*\*\*\*624/);
 });
 
-test('a request body is redacted everywhere a string lives', () => {
+test('empty input comes back untouched', () => {
+  const result = redactText('');
+  assert.equal(result.text, '');
+  assert.deepEqual(result.findings, []);
+});
+
+test('request bodies are redacted and responses restored', () => {
   const vault = createVault();
-  const body = {
-    model: 'gpt-4o-mini',
-    messages: [
-      { role: 'system', content: 'answer in Arabic' },
-      { role: 'user', content: TICKET },
-      { role: 'user', content: [{ type: 'text', text: TICKET }] },
-    ],
-    temperature: 0.2,
-  };
-  const result = redactRequest(body, { vault });
-  assert.equal(result.counts.MOBILE, 2);
-  assert.doesNotMatch(JSON.stringify(result.body), /01012345678/);
-  assert.equal(result.body.model, 'gpt-4o-mini');
-  assert.equal(result.body.temperature, 0.2);
-  assert.equal(result.body.messages[0].content, 'answer in Arabic');
-});
+  const body = { model: 'x', messages: [{ role: 'user', content: SAMPLE }], temperature: 0 };
+  const result = redactRequest(body, { policy: 'token', vault });
+  assert.match(result.body.messages[0].content, /\[\[PII_EMAIL_1\]\]/);
+  assert.equal(result.body.temperature, 0);
+  assert.equal(result.counts.EMAIL, 1);
 
-test('strict mode is threaded through redaction', () => {
-  const text = 'الرقم القومي 29001011234560';
-  const soft = redactText(text, { mode: 'non-reversible' });
-  const strict = redactText(text, { mode: 'non-reversible', strict: true });
-  assert.match(soft.text, /REDACTED/);
-  assert.equal(strict.text, text);
-});
-
-test('redaction leaves ordinary Arabic prose alone', () => {
-  const text = 'الطلب اتأخر ثلاثة أيام والمندوب مش بيرد على التليفون، محتاج حد يتابع.';
-  const redacted = redactText(text, { mode: 'non-reversible' });
-  assert.equal(redacted.text, text);
+  const answer = { choices: [{ message: { content: 'تواصل مع [[PII_EMAIL_1]]' } }] };
+  const restored = restoreResponse(answer, vault);
+  assert.equal(restored.choices[0].message.content, 'تواصل مع salem@example.com');
 });

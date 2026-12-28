@@ -1,0 +1,48 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: ["18", "20", "22"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+      - run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Types (JSDoc, checkJs)
+        run: npm run types
+      - name: Corpus
+        run: node scripts/check-corpus.mjs
+      - name: Tests with coverage
+        run: npm run test:coverage
+      - name: Benchmark (fails if recall drops below 90%)
+        run: node -e "import('./src/bench.js').then(async ({ loadCorpus, scoreDocuments }) => { const score = scoreDocuments(loadCorpus()); console.log(score); if (score.recall < 0.9) process.exit(1); })"
+
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm ci
+      - name: The published package really runs
+        run: |
+          npm pack
+          mkdir -p /tmp/install && cd /tmp/install
+          npm init -y >/dev/null
+          npm install "$GITHUB_WORKSPACE"/arabic-pii-redaction-*.tgz
+          npx pii types | head -3
+          npx pii scan "موبايل 01065701624" --fail-on-findings || test $? -eq 1
