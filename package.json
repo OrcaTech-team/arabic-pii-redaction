@@ -1,0 +1,46 @@
+{
+  "name": "arabic-pii-redaction",
+  "version": "0.1.0",
+  "description": "Redact Egyptian, Saudi and Emirati personal data before it reaches an LLM. Local proxy, reversible or not.",
+  "type": "module",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./proxy": "./src/proxy.js"
+  },
+  "bin": {
+    "arabic-pii-redaction": "src/cli.js",
+    "pii-guard": "src/cli.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test",
+    "bench": "node src/cli.js bench",
+    "demo": "node src/cli.js demo",
+    "bench:strict": "node src/cli.js bench --strict",
+    "corpus": "node scripts/build-corpus.mjs && node scripts/build-holdout.mjs"
+  },
+  "keywords": [
+    "pii",
+    "arabic",
+    "egypt",
+    "saudi",
+    "uae",
+    "redaction",
+    "llm",
+    "privacy",
+    "pdpl"
+  ],
+  "license": "MIT",
+  "files": [
+    "index.js",
+    "src",
+    "fixtures",
+    "action.yml",
+    "README.md",
+    "README.ar.md",
+    "LICENSE"
+  ]
+}

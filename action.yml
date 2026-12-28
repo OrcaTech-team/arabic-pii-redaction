@@ -1,0 +1,66 @@
+name: arabic-pii-redaction
+description: Redact Egyptian, Saudi and Emirati personal data in a file before it leaves CI
+author: OrcaTech
+
+branding:
+  icon: shield
+  color: blue
+
+inputs:
+  path:
+    description: File to scan and redact
+    required: true
+  mode:
+    description: reversible or non-reversible
+    required: false
+    default: non-reversible
+  strict:
+    description: Only redact identifiers whose checksum is valid (true/false)
+    required: false
+    default: 'false'
+  output:
+    description: Where to write the redacted file
+    required: false
+    default: redacted.txt
+  fail-on-find:
+    description: Fail the job when anything was redacted (true/false)
+    required: false
+    default: 'false'
+
+outputs:
+  total:
+    description: How many values were redacted
+    value: ${{ steps.redact.outputs.total }}
+  counts:
+    description: JSON object of counts per type
+    value: ${{ steps.redact.outputs.counts }}
+
+runs:
+  using: composite
+  steps:
+    - name: Redact
+      id: redact
+      shell: bash
+      env:
+        INPUT_PATH: ${{ inputs.path }}
+        INPUT_MODE: ${{ inputs.mode }}
+        INPUT_STRICT: ${{ inputs.strict }}
+        INPUT_OUTPUT: ${{ inputs.output }}
+        INPUT_FAIL_ON_FIND: ${{ inputs.fail-on-find }}
+        ACTION_PATH: ${{ github.action_path }}
+      run: |
+        set -euo pipefail
+        flags=(--file "$INPUT_PATH" --mode "$INPUT_MODE" --json)
+        if [ "$INPUT_STRICT" = "true" ]; then flags+=(--strict); fi
+        node "$ACTION_PATH/src/cli.js" redact "${flags[@]}" > pii-report.json
+        node -e '
+          const fs = require("fs");
+          const report = JSON.parse(fs.readFileSync("pii-report.json", "utf8"));
+          fs.writeFileSync(process.env.INPUT_OUTPUT, report.text);
+          const total = Object.values(report.counts).reduce((a, b) => a + b, 0);
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `total=${total}\n`);
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `counts=${JSON.stringify(report.counts)}\n`);
+          const summary = Object.entries(report.counts).map(([k, v]) => `${k}: ${v}`).join(", ") || "nothing found";
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `### arabic-pii-redaction\n\n${summary}\n`);
+          if (process.env.INPUT_FAIL_ON_FIND === "true" && total > 0) process.exit(1);
+        '

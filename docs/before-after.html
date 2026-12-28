@@ -1,0 +1,47 @@
+<!doctype html><meta charset="utf-8">
+<style>
+  html, body { margin: 0; background: #F4F7FA; }
+  body { padding: 36px; font-family: 'Noto Naskh Arabic', 'Amiri', 'DejaVu Sans', serif; color: #0F0F14; }
+  .head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 22px; }
+  .brand { background: #0F0F14; color: #F4F7FA; padding: 8px 14px; border-radius: 8px; font: 700 15px 'JetBrains Mono', 'Fira Code', 'DejaVu Sans Mono', monospace; letter-spacing: .04em; }
+  .title { font-size: 26px; font-weight: 700; }
+  .sub { color: #4A5A68; font-size: 16px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+  .card { background: #fff; border: 1px solid #DCE5EC; border-radius: 14px; overflow: hidden; }
+  .card h2 { margin: 0; padding: 12px 18px; font-size: 16px; font-weight: 700; border-bottom: 1px solid #DCE5EC; }
+  .before h2 { background: #FDECEA; color: #8C2F27; }
+  .after h2 { background: #E8F1F8; color: #1F6FA5; }
+  .body { padding: 18px; font: 15px/2.05 'JetBrains Mono', 'Fira Code', 'DejaVu Sans Mono', monospace; direction: rtl; text-align: right; white-space: pre-wrap; }
+  .tok { display: inline-block; background: #FDE8B4; color: #7A4A00; border-radius: 4px; padding: 3px 6px; font-family: 'JetBrains Mono', 'Fira Code', 'DejaVu Sans Mono', monospace; font-size: 13.5px; line-height: 1.1; direction: ltr; unicode-bidi: isolate; vertical-align: middle; }
+  .after .tok { background: #1F6FA5; color: #F4F7FA; }
+  .foot { margin-top: 20px; display: flex; gap: 18px; align-items: center; }
+  .pill { background: #1F6FA5; color: #F4F7FA; border-radius: 999px; padding: 8px 16px; font: 700 14px 'JetBrains Mono', 'Fira Code', 'DejaVu Sans Mono', monospace; direction: ltr; }
+  .note { color: #4A5A68; font-size: 15px; }
+</style>
+<div class="head">
+  <span class="brand">ORCATECH</span>
+  <span class="title">arabic-pii-redaction</span>
+  <span class="sub">نفس النص قبل وبعد الحجب — القيم الأصلية اتشالت من الاتنين</span>
+</div>
+<div class="grid">
+  <div class="card before">
+    <h2>قبل</h2>
+    <div class="body">فاتورة رقم INV-482913
+العميل: نورة المنصوري، الرقم القومي <span class="tok">29001011234567</span>، موبايل <span class="tok">01012345678</span>
+العنوان: شارع ٩، المنصورة، الدقهلية
+الآيبان: <span class="tok">EG380019000500000000263180002</span>
+البطاقة: <span class="tok">4111111111111111</span>، الإجمالي 4800 جنيه</div>
+  </div>
+  <div class="card after">
+    <h2>بعد (وضع عكسي)</h2>
+    <div class="body">فاتورة رقم INV-482913
+العميل: <span class="tok">[[PII_NAME_1]]</span>، الرقم القومي <span class="tok">[[PII_EG_NID_1]]</span>، موبايل <span class="tok">[[PII_MOBILE_1]]</span>
+العنوان: <span class="tok">[[PII_ADDRESS_1]]</span>
+الآيبان: <span class="tok">[[PII_IBAN_1]]</span>
+البطاقة: <span class="tok">[[PII_CARD_1]]</span>، الإجمالي 4800 جنيه</div>
+  </div>
+</div>
+<div class="foot">
+  <span class="pill">redacted 6 value(s) · NAME=1 EG_NID=1 MOBILE=1 ADDRESS=1 IBAN=1 CARD=1</span>
+  <span class="note">التوكنز بترجع لأصلها في نفس الجلسة، ومفيش أي قيمة خام بتتكتب في اللوج.</span>
+</div>

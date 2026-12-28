@@ -1,0 +1,23 @@
+<!doctype html><meta charset="utf-8">
+<style>
+  html, body { margin: 0; padding: 0; background: #0F0F14; }
+  body { padding: 34px; }
+  .window { background: #0F0F14; border: 1px solid #1F2A33; border-radius: 14px; overflow: hidden; box-shadow: 0 24px 60px rgba(0,0,0,.45); }
+  .bar { display: flex; align-items: center; gap: 8px; padding: 12px 16px; background: #131820; border-bottom: 1px solid #1F2A33; }
+  .dot { width: 11px; height: 11px; border-radius: 50%; }
+  .title { margin-left: 12px; color: #7A8B99; font: 13px 'JetBrains Mono', 'Fira Code', 'DejaVu Sans Mono', monospace; }
+  .body { padding: 22px 24px 26px; font: 15px/1.65 'JetBrains Mono', 'Fira Code', 'DejaVu Sans Mono', monospace; color: #E6EDF3; white-space: pre; }
+  .muted { color: #7A8B99; }
+  .strong { color: #4EA3DA; font-weight: 700; }
+  .prompt { color: #57C08A; }
+</style>
+<div class="window">
+  <div class="bar">
+    <span class="dot" style="background:#E06C63"></span>
+    <span class="dot" style="background:#D8A657"></span>
+    <span class="dot" style="background:#57C08A"></span>
+    <span class="title">arabic-pii-redaction · bench</span>
+  </div>
+  <div class="body"><span class="prompt">$</span> node src/cli.js bench
+<div class="muted">type              tp   fp   fn   precision   recall</div><div>ADDRESS           14    0    0    100.0%   100.0%</div><div>AE_EID             4    3    0     57.1%   100.0%</div><div>CARD               8    3    0     72.7%   100.0%</div><div>EG_NID             8    3    0     72.7%   100.0%</div><div>IBAN              14    0    0    100.0%   100.0%</div><div>MOBILE            22    0    0    100.0%   100.0%</div><div>NAME              36    0    0    100.0%   100.0%</div><div>SA_ID              4    3    0     57.1%   100.0%</div><div></div><div class="strong">overall           110   12    0     90.2%   100.0%</div><div class="muted">documents 58 · F1 94.8%</div></div>
+</div>
