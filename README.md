@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/banner.png" alt="arabic-pii-redaction by OrcaTech">
+  <img src="docs/banner.png" srcset="docs/banner.png 1x, docs/banner@2x.png 2x" alt="arabic-pii-redaction by OrcaTech">
 </p>
 
 <p align="center">Remove Egyptian, Saudi and Emirati personal data before it reaches a model: 18 entity types, six redaction policies, a reversible vault, and a local OpenAI-compatible proxy</p>
@@ -198,3 +198,5 @@ MIT. See [LICENSE](LICENSE).
 </p>
 
 <p align="center"><strong>Developed by the OrcaTech team</strong> · <a href="https://orcatech.online">orcatech.online</a> · MIT</p>
+
+<p align="center"><a href="docs/mark-dark.svg">mark</a> · <a href="docs/mark-light.svg">mark (light)</a> · <a href="docs/icon-512.png">icon</a> · <a href="docs/social-preview.png">social preview</a></p>
