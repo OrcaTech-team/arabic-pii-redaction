@@ -2,6 +2,20 @@
   <img src="docs/banner.png" alt="Arabic PII Redaction by OrcaTech">
 </p>
 
+<p align="center">Strip Arabic PII before it reaches any LLM · OpenAI-compatible proxy · reversible tokens · MIT</p>
+
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-1F6FA5" alt="MIT license"></a>
+  <img src="https://img.shields.io/badge/node-%3E%3D18-339933?logo=node.js&logoColor=white" alt="Node 18 or newer">
+  <img src="https://img.shields.io/badge/tests-34%20passing-2ea44f" alt="34 tests passing">
+  <img src="https://img.shields.io/badge/PRs-welcome-brightgreen" alt="PRs welcome">
+  <a href="https://github.com/OrcaTech-team/arabic-pii-redaction/stargazers"><img src="https://img.shields.io/github/stars/OrcaTech-team/arabic-pii-redaction?style=social" alt="GitHub stars"></a>
+</p>
+
+<p align="center">
+  <a href="#quick-start">Quick start</a> · <a href="#what">What it detects</a> · <a href="#bench">Benchmarks</a> · <a href="README.ar.md">العربية</a> · <a href="https://orcatech.online">OrcaTech</a>
+</p>
+
 <p align="center"><strong>Developed by the OrcaTech team</strong> · <a href="https://orcatech.online">orcatech.online</a></p>
 
 # arabic-pii-redaction
@@ -9,6 +23,8 @@
 **Strip Egyptian, Saudi and Emirati personal data before it reaches an LLM — locally, in Arabic and English, with an optional way back.**
 
 Built by OrcaTech · MIT · Node 18+ · zero dependencies
+
+<a id="quick-start"></a>
 
 From a fresh clone or the unzipped folder, nothing to install:
 
@@ -29,6 +45,8 @@ Arabic support is usually an afterthought in PII tooling: the phone formats are 
 ![before and after](docs/before-after.png)
 
 ---
+
+<a id="what"></a>
 
 ## What it detects
 
@@ -100,6 +118,8 @@ const { body, counts } = redactRequest({ messages: [{ role: 'user', content: '�
 ```
 
 `detect(text)` returns spans (`type`, `start`, `end`, `valid`) if you want to build your own pipeline.
+
+<a id="bench"></a>
 
 ## Accuracy
 

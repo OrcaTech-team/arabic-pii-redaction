@@ -2,6 +2,20 @@
   <img src="docs/banner.png" alt="Arabic PII Redaction by OrcaTech">
 </p>
 
+<p align="center">شيل بياناتك الشخصية قبل ما توصل لأي LLM · بروكسي متوافق مع OpenAI · توكنز عكسية · MIT</p>
+
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-1F6FA5" alt="MIT license"></a>
+  <img src="https://img.shields.io/badge/node-%3E%3D18-339933?logo=node.js&logoColor=white" alt="Node 18 or newer">
+  <img src="https://img.shields.io/badge/tests-34%20passing-2ea44f" alt="34 tests passing">
+  <img src="https://img.shields.io/badge/PRs-welcome-brightgreen" alt="PRs welcome">
+  <a href="https://github.com/OrcaTech-team/arabic-pii-redaction/stargazers"><img src="https://img.shields.io/github/stars/OrcaTech-team/arabic-pii-redaction?style=social" alt="GitHub stars"></a>
+</p>
+
+<p align="center">
+  <a href="#quick-start">البدء السريع</a> · <a href="#what">بيكشف إيه</a> · <a href="#bench">الأرقام</a> · <a href="README.md">English</a> · <a href="https://orcatech.online">OrcaTech</a>
+</p>
+
 <p align="center"><strong>Developed by the OrcaTech team</strong> · <a href="https://orcatech.online">orcatech.online</a></p>
 
 # arabic-pii-redaction
@@ -9,6 +23,8 @@
 **شيل البيانات الشخصية المصرية والسعودية والإماراتية قبل ما تتبعت لأي LLM — محليًا، عربي وإنجليزي، ومعاك طريق ترجع منه لو احتجت.**
 
 من OrcaTech · MIT · Node 18+ · من غير أي dependency
+
+<a id="quick-start"></a>
 
 من فولدر جديد (أو بعد فك الزيب)، مفيش أي تثبيت:
 
@@ -29,6 +45,8 @@ node src/cli.js redact "العميل أحمد محمود، موبايل 01012345
 ![before and after](docs/before-after.png)
 
 ---
+
+<a id="what"></a>
 
 ## بيكشف إيه
 
@@ -100,6 +118,8 @@ const { body, counts } = redactRequest({ messages: [{ role: 'user', content: '�
 ```
 
 `detect(text)` بيرجع المقاطع (`type`، `start`، `end`، `valid`) لو عايز تبني pipeline بتاعك.
+
+<a id="bench"></a>
 
 ## الدقة
 
