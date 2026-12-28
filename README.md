@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://orcatech.online"><img src="docs/mark.png" alt="OrcaTech" width="88" height="88"></a>
+  <img src="docs/banner.png" alt="Arabic PII Redaction by OrcaTech">
 </p>
 
 <p align="center"><strong>Developed by the OrcaTech team</strong> · <a href="https://orcatech.online">orcatech.online</a></p>
